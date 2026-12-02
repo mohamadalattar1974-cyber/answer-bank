@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b2a4a">
+<title>بنك الإجابات</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:-apple-system,"Segoe UI",Tahoma,Arial,sans-serif;background:linear-gradient(180deg,#0b2a4a,#12467a 60%,#0b2a4a);color:#fff;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;padding:18px 14px 30px}
+h1{margin:6px 0 2px;font-size:30px;color:#ffd24a;text-shadow:0 2px 6px #0006}
+.sub{opacity:.85;font-size:14px;margin-bottom:14px;text-align:center}
+#mic{width:128px;height:128px;border-radius:50%;border:0;background:radial-gradient(circle at 35% 30%,#ff7a59,#d6341b);box-shadow:0 8px 20px #0007,inset 0 -6px 12px #0004,inset 0 4px 8px #fff5;font-size:56px;color:#fff;cursor:pointer;transition:transform .15s}
+#mic:active{transform:scale(.94)}
+#mic.on{animation:pulse 1s infinite;background:radial-gradient(circle at 35% 30%,#5be37d,#169a3c)}
+@keyframes pulse{0%{box-shadow:0 0 0 0 #5be37daa,0 8px 20px #0007}100%{box-shadow:0 0 0 30px #5be37d00,0 8px 20px #0007}}
+#status{min-height:26px;margin:10px 0 6px;font-size:16px;text-align:center;color:#cfe6ff}
+.row{display:flex;gap:8px;width:100%;max-width:560px}
+#q{flex:1;font-size:18px;padding:12px 14px;border-radius:14px;border:0;outline:0;font-family:inherit;direction:rtl}
+.btn{border:0;border-radius:14px;padding:12px 18px;font-size:17px;font-family:inherit;font-weight:700;background:#ffd24a;color:#0b2a4a;cursor:pointer}
+.btn.sec{background:#ffffff26;color:#fff}
+#card{display:none;width:100%;max-width:560px;margin-top:16px;background:#fff;color:#12253a;border-radius:18px;padding:16px 18px;box-shadow:0 8px 24px #0006}
+#card .cat{display:inline-block;font-size:12px;background:#e6f0fb;color:#12467a;border-radius:10px;padding:3px 10px;margin-bottom:8px}
+#card .qq{font-size:14px;color:#667;margin-bottom:6px}
+#ans{font-size:20px;line-height:1.8}
+#src{font-size:13px;color:#667;margin-top:10px}
+#src a{color:#12467a}
+.actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:18px;max-width:560px}
+.chip{background:#ffffff1f;border:1px solid #ffffff33;color:#fff;border-radius:20px;padding:8px 14px;font-size:15px;font-family:inherit;cursor:pointer}
+.note{margin-top:22px;font-size:12px;opacity:.7;max-width:560px;text-align:center;line-height:1.7}
+</style>
+</head>
+<body>
+<h1>بنك الإجابات</h1>
+<div class="sub">اضغط على الميكروفون واسأل سؤالك بصوتك</div>
+<button id="mic" aria-label="اضغط واتكلم"><svg viewBox="0 0 24 24" width="64" height="64" fill="#fff"><path d="M12 15a4 4 0 0 0 4-4V6a4 4 0 0 0-8 0v5a4 4 0 0 0 4 4zm6-4a6 6 0 0 1-12 0H4a8 8 0 0 0 7 7.93V22h2v-3.07A8 8 0 0 0 20 11z"/></svg></button>
+<div id="status">جاهز</div>
+<div class="row"><input id="q" placeholder="أو اكتب سؤالك هنا..." enterkeyhint="search" autocomplete="off"><button class="btn" id="go">اسأل</button></div>
+<div id="card">
+  <span class="cat" id="cat"></span>
+  <div class="qq" id="qq"></div>
+  <div id="ans"></div>
+  <div id="src"></div>
+  <div class="actions"><button class="btn" id="say">اسمع الإجابة</button><button class="btn sec" id="stop" style="color:#12467a;background:#e6f0fb">وقف</button></div>
+</div>
+<div class="chips" id="chips"></div>
+<div class="note" id="note">بنك الإجابات: علوم، فيزياء، تاريخ، جغرافيا، رياضة، كرة قدم ومعلومات عامة. الأسئلة اللي مش عندي جاهزة بدور عليها في ويكيبيديا العربية. الإجابات من ويكيبيديا ممكن تكون غير دقيقة أو قديمة، راجع المهم منها.</div>
+<script src="db.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const AR_DIG="٠١٢٣٤٥٦٧٨٩";
+function norm(s){
+  s=(s||"").toLowerCase().replace(/[\u064B-\u065F\u0670\u0640]/g,"");
+  s=s.replace(/[٠-٩]/g,d=>AR_DIG.indexOf(d)).replace(/[۰-۹]/g,d=>"۰۱۲۳۴۵۶۷۸۹".indexOf(d));
+  s=s.replace(/[أإآٱ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه").replace(/ؤ/g,"و").replace(/ئ/g,"ي");
+  s=s.replace(/[؟?!.,،؛:"'()\[\]«»]/g," ").replace(/\s+/g," ").trim();
+  return s;
+}
+function stripAl(t){return t.length>3&&t.startsWith("ال")?t.slice(2):t}
+function variants(t){
+  const v=new Set([t,stripAl(t)]);
+  if(t.length>3&&/^[وبلفك]/.test(t)){const r=t.slice(1);v.add(r);v.add(stripAl(r));}
+  if(t.length>4&&t.startsWith("لل")){v.add(t.slice(2));}
+  return v;
+}
+const ENTRIES=DB.map(([c,k,a],i)=>({i,c,a,phr:k.split("|").map(p=>norm(p).split(" ").map(stripAl).filter(Boolean))}));
+function findLocal(q){
+  const toks=norm(q).split(" ").filter(Boolean);
+  const have=new Set();toks.forEach(t=>variants(t).forEach(x=>have.add(x)));
+  let best=null,bs=0;
+  for(const e of ENTRIES){
+    for(const p of e.phr){
+      if(p.length&&p.every(t=>have.has(t))){
+        if(p.length>bs){bs=p.length;best=e;}
+      }
+    }
+  }
+  return best;
+}
+const STOP=new Set(("ما ماذا ماهو ماهي هو هي هم من مين كم كام اين فين متي امتي كيف ازاي لماذا ليه علشان ايه اي ايش هل في علي عن الي ده دي دا قول قولي لي ليا اخبرني خبرني عايز عاوز اعرف اعرفه اريد اسال سؤال سوال تعرف تعرفه معلومات عن يا لو سمحت من فضلك").split(" "));
+function cleanForWiki(q){
+  const toks=norm(q).split(" ").filter(t=>t&&!STOP.has(stripAl(t))&&!STOP.has(t));
+  return toks.join(" ");
+}
+async function wiki(q){
+  const cq=cleanForWiki(q)||q;
+  const url="https://ar.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=4&gsrsearch="+encodeURIComponent(cq)+"&prop=extracts|info&exintro=1&explaintext=1&exsentences=3&inprop=url&redirects=1&exlimit=4";
+  const r=await fetch(url);
+  if(!r.ok)throw new Error("net");
+  const j=await r.json();
+  const pages=Object.values((j.query||{}).pages||{}).sort((a,b)=>a.index-b.index);
+  for(const p of pages){
+    let ex=(p.extract||"").trim();
+    if(!ex||/(قد يشير إلى|قد تشير إلى|يمكن أن يشير|صفحة توضيح)/.test(ex.slice(0,200)))continue;
+    ex=ex.replace(/[(\[]+[^)\]]*[)\]]+/g,"").replace(/(\s+\S*[A-Za-z\u0250-\u02AF]\S*)*\s*[؛;]?\s*مواليد[^)]*\)/g,"").replace(/[()\[\]]/g,"").replace(/\s{2,}/g," ").replace(/\s+([،.])/g,"$1").trim();
+    if(ex.length>520){ex=ex.slice(0,520);const k=ex.lastIndexOf(".");if(k>150)ex=ex.slice(0,k+1);}
+    return {title:p.title,text:ex,url:p.fullurl};
+  }
+  return null;
+}
+/* ---------- audio ---------- */
+let player=new Audio(),clipBuf=null,clipIdx=null,clipLoading=null,cur=null;
+const SILENT="data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYyLjEyLjEwMwAAAAAAAAAAAAAA//OEwAAAAAAAAAAAAEluZm8AAAAPAAAABwAAAhAAdHR0dHR0dHR0dHR0dHSLi4uLi4uLi4uLi4uLi6KioqKioqKioqKioqKiurq6urq6urq6urq6urq60dHR0dHR0dHR0dHR0dHo6Ojo6Ojo6Ojo6Ojo6P//////////////////AAAAAExhdmM2Mi4yOAAAAAAAAAAAAAAAACQEIAAAAAAAAAIQM82NGQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//MkxAAAAANIAAAAAExBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//MkxCMAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//MkxEYAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//MkxGkAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//MkxIwAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//MkxK8AAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//MkxNIAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV";
+function prime(){try{player.src=SILENT;player.play().catch(()=>{});}catch(e){}
+  try{if(window.speechSynthesis){const u=new SpeechSynthesisUtterance(" ");u.volume=0;speechSynthesis.speak(u);}}catch(e){}}
+function loadClips(){
+  if(clipIdx)return Promise.resolve();
+  if(clipLoading)return clipLoading;
+  clipLoading=Promise.all([fetch("voice.json").then(r=>r.json()),fetch("voice.mp3").then(r=>r.arrayBuffer())]).then(([i,b])=>{clipIdx=i;clipBuf=b;}).catch(()=>{clipLoading=null;});
+  return clipLoading;
+}
+function pickVoice(){
+  const vs=speechSynthesis.getVoices();
+  return vs.find(v=>/^ar[-_]EG/i.test(v.lang))||vs.find(v=>/^ar[-_]SA/i.test(v.lang))||vs.find(v=>/^ar/i.test(v.lang))||null;
+}
+function stopAll(){try{player.pause();}catch(e){}try{speechSynthesis.cancel();}catch(e){}}
+async function speak(item){
+  stopAll();
+  if(item.clip!=null){
+    await loadClips();
+    if(clipIdx){
+      const [o,l]=clipIdx[item.clip];
+      const url=URL.createObjectURL(new Blob([clipBuf.slice(o,o+l)],{type:"audio/mpeg"}));
+      player.src=url;
+      try{await player.play();return "egypt";}catch(e){}
+    }
+  }
+  if(window.speechSynthesis){
+    const u=new SpeechSynthesisUtterance(item.text);
+    const v=pickVoice();u.lang=v?v.lang:"ar-EG";if(v)u.voice=v;u.rate=.95;
+    speechSynthesis.speak(u);return v?"device":"nodevoice";
+  }
+  return "none";
+}
+/* ---------- ask ---------- */
+let lastItem=null;
+function show(q,cat,text,srcHtml){
+  $("card").style.display="block";$("cat").textContent=cat;$("qq").textContent="سؤالك: "+q;$("ans").textContent=text;$("src").innerHTML=srcHtml||"";
+  $("card").scrollIntoView({behavior:"smooth",block:"nearest"});
+}
+async function ask(q){
+  q=(q||"").trim();if(!q)return;
+  $("q").value=q;stopAll();
+  const e=findLocal(q);
+  if(e){
+    lastItem={text:e.a,clip:e.i};
+    show(q,e.c,e.a,"المصدر: قاعدة بيانات بنك الإجابات");
+    speak(lastItem).then(note);return;
+  }
+  setStatus("بدور في ويكيبيديا...");
+  try{
+    const w=await wiki(q);
+    if(w){
+      lastItem={text:w.text,clip:null};
+      show(q,"ويكيبيديا: "+w.title,w.text,'المصدر: <a href="'+w.url+'" target="_blank" rel="noopener">ويكيبيديا العربية - '+w.title+'</a> (لو ده مش اللي تقصده جرب صياغة تانية)');
+      setStatus("تمام");speak(lastItem).then(note);
+    }else{
+      lastItem=null;
+      show(q,"مفيش نتيجة","ملقيتش إجابة على السؤال ده. جرب تسأل بصيغة تانية أو بكلمات أوضح.","");
+      setStatus("");
+    }
+  }catch(err){
+    lastItem=null;
+    show(q,"مفيش اتصال","مقدرتش أوصل لويكيبيديا. اتأكد من النت وجرب تاني. الأسئلة اللي في قاعدة البيانات شغالة من غير نت بعد أول تحميل.","");
+    setStatus("");
+  }
+}
+function note(m){
+  if(m==="nodevoice")setStatus("جهازك مفيهوش صوت عربي للقراءة، الإجابة مكتوبة قدامك");
+  else if(m==="none")setStatus("الصوت مش شغال على المتصفح ده");
+  else setStatus("");
+}
+function setStatus(t){$("status").textContent=t}
+/* ---------- speech recognition ---------- */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let rec=null,listening=false,langs=["ar-EG","ar-SA"],li=0,gotText=false;
+function startRec(){
+  if(!SR){setStatus("المتصفح ده مبيدعمش التسجيل الصوتي. اكتب سؤالك أو استخدم ميكروفون الكيبورد.");$("q").focus();return;}
+  if(listening){try{rec.stop();}catch(e){}return;}
+  prime();li=0;gotText=false;begin();
+}
+function begin(){
+  const me=rec=new SR();rec.lang=langs[li];rec.interimResults=true;rec.maxAlternatives=1;rec.continuous=false;
+  let final="";
+  rec.onstart=()=>{listening=true;$("mic").classList.add("on");setStatus("بسمعك... اتكلم");};
+  rec.onresult=ev=>{let t="";for(let i=0;i<ev.results.length;i++){t+=ev.results[i][0].transcript;if(ev.results[i].isFinal)final=t;}
+    gotText=true;$("q").value=t;};
+  rec.onerror=ev=>{
+    if((ev.error==="language-not-supported"||ev.error==="service-not-allowed")&&li<langs.length-1&&ev.error==="language-not-supported"){me.__retry=true;li++;listening=false;begin();return;}
+    $("mic").classList.remove("on");listening=false;
+    const m={"not-allowed":"محتاج تسمح للمتصفح بالميكروفون","service-not-allowed":"المتصفح مش مسموح له يسمع الصوت. فعّل الإملاء في إعدادات الجهاز أو اكتب سؤالك.","no-speech":"مسمعتش صوت، جرب تاني","audio-capture":"الميكروفون مش شغال","network":"مفيش نت للتعرف على الصوت","aborted":""}[ev.error]||("حصل خطأ: "+ev.error);
+    setStatus(m);
+  };
+  rec.onend=()=>{if(me.__retry)return;$("mic").classList.remove("on");listening=false;
+    const t=($("q").value||"").trim();
+    if(gotText&&t){setStatus("فهمت: "+t);ask(t);} else if(!$("status").textContent.match(/محتاج|مش|مفيش|حصل|مسمعتش/))setStatus("مسمعتش حاجة، جرب تاني");};
+  try{rec.start();}catch(e){setStatus("جرب تاني");}
+}
+$("mic").addEventListener("click",startRec);
+$("go").addEventListener("click",()=>{prime();ask($("q").value);});
+$("q").addEventListener("keydown",e=>{if(e.key==="Enter"){prime();ask($("q").value);}});
+$("say").addEventListener("click",()=>{prime();if(lastItem)speak(lastItem).then(note);});
+$("stop").addEventListener("click",stopAll);
+const EX=["كم سرعة الضوء؟","ما هي عاصمة اليابان؟","من فاز بكأس العالم ٢٠٢٢؟","كم مرة فاز ميسي بالكرة الذهبية؟","ما أطول نهر في العالم؟","من هو محمد صلاح؟","متى بدأت حرب أكتوبر؟","كم عدد عظام جسم الإنسان؟","ما هو أعلى جبل في العالم؟","من هو كريستيانو رونالدو؟"];
+EX.forEach(t=>{const b=document.createElement("button");b.className="chip";b.textContent=t;b.onclick=()=>{prime();ask(t.replace(/؟/g,""));};$("chips").appendChild(b);});
+if(window.speechSynthesis)speechSynthesis.getVoices();
+setTimeout(loadClips,1500);
+</script>
+</body>
+</html>
